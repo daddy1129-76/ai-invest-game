@@ -69,6 +69,21 @@
       margin-bottom: 16px;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     }
+    .auth-box {
+      max-width: 420px;
+      margin: 60px auto;
+      text-align: center;
+    }
+    .auth-box input {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 1rem;
+    }
+    .auth-msg { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+    .auth-err { font-size: 0.85rem; color: var(--minus); margin-top: 8px; }
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -129,6 +144,7 @@
     .badge-sell { background: #fee2e2; color: #b91c1c; }
     #status { font-size: 0.8rem; color: var(--muted); }
     #tv-container { width: 100%; height: 380px; }
+    .hidden { display: none; }
     @media (max-width: 600px) {
       body { padding: 10px; }
       #tv-container { height: 300px; }
@@ -137,114 +153,131 @@
 </head>
 <body>
 
-  <header>
-    <div>
-      <h1>AI投資シミュレーション</h1>
-      <div id="status">データ読み込み中...</div>
+  <!-- 2段階認証ログイン画面 -->
+  <div id="authScreen" class="card auth-box">
+    <h2>AI投資シミュレーション 認証</h2>
+    <p style="font-size:0.85rem; color:var(--muted);">登録済みのメールアドレスに6桁の認証コードを送信します。</p>
+    <div id="stepEmail">
+      <input type="email" id="authEmail" placeholder="メールアドレス" />
+      <button class="btn" style="width:100%;" onclick="sendOtp()">認証コードを送信</button>
     </div>
-    <button class="btn" onclick="loadData()">最新データに更新</button>
-  </header>
-
-  <!-- 期間選択 & サマリー -->
-  <div class="card">
-    <h2>期間別サマリー（収益合計）</h2>
-    <div class="controls">
-      <button class="btn-outline" onclick="setPeriod('day', this)">日</button>
-      <button class="btn-outline" onclick="setPeriod('week', this)">週</button>
-      <button class="btn-outline" onclick="setPeriod('month', this)">月</button>
-      <button class="btn-outline" onclick="setPeriod('year', this)">年</button>
-      <button class="btn-outline active" onclick="setPeriod('all', this)">全期間</button>
-      <input type="date" id="startDate" onchange="renderDashboard()" />
-      <span style="color:var(--muted)">〜</span>
-      <input type="date" id="endDate" onchange="renderDashboard()" />
+    <div id="stepCode" class="hidden">
+      <input type="text" id="authCode" placeholder="6桁の認証コード" maxlength="6" />
+      <button class="btn" style="width:100%;" onclick="verifyOtp()">ログイン</button>
+      <button class="btn-outline" style="width:100%; margin-top:8px;" onclick="backToEmail()">メールアドレス入力に戻る</button>
     </div>
-    <div class="summary-row">
-      <div class="kpi">
-        <div class="kpi-label">現在の総資産（全口座合計）</div>
-        <div class="kpi-value" id="kpiTotalAsset">-</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">初期元本合計</div>
-        <div class="kpi-value" id="kpiInitCap">-</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">指定期間の損益合計</div>
-        <div class="kpi-value" id="kpiPeriodPL">-</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">トータル利回り</div>
-        <div class="kpi-value" id="kpiTotalRate">-</div>
-      </div>
-    </div>
+    <div id="authMsg" class="auth-msg"></div>
   </div>
 
-  <!-- 資産推移グラフ -->
-  <div class="card">
-    <h2>資産推移チャート</h2>
-    <div style="position:relative; height:260px;">
-      <canvas id="assetChart"></canvas>
-    </div>
-  </div>
+  <!-- ダッシュボード本体 -->
+  <div id="dashboard" class="hidden">
+    <header>
+      <div>
+        <h1>AI投資シミュレーション</h1>
+        <div id="status">データ読み込み中...</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" onclick="loadData()">最新データに更新</button>
+        <button class="btn-outline" onclick="logout()">ログアウト</button>
+      </div>
+    </header>
 
-  <!-- ランキング -->
-  <div class="grid-2">
     <div class="card">
-      <h2>口座別 収益ランキング</h2>
+      <h2>期間別サマリー（収益合計）</h2>
+      <div class="controls">
+        <button class="btn-outline" onclick="setPeriod('day', this)">日</button>
+        <button class="btn-outline" onclick="setPeriod('week', this)">週</button>
+        <button class="btn-outline" onclick="setPeriod('month', this)">月</button>
+        <button class="btn-outline" onclick="setPeriod('year', this)">年</button>
+        <button class="btn-outline active" onclick="setPeriod('all', this)">全期間</button>
+        <input type="date" id="startDate" onchange="renderDashboard()" />
+        <span style="color:var(--muted)">〜</span>
+        <input type="date" id="endDate" onchange="renderDashboard()" />
+      </div>
+      <div class="summary-row">
+        <div class="kpi">
+          <div class="kpi-label">現在の総資産（全口座合計）</div>
+          <div class="kpi-value" id="kpiTotalAsset">-</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">初期元本合計</div>
+          <div class="kpi-value" id="kpiInitCap">-</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">指定期間の損益合計</div>
+          <div class="kpi-value" id="kpiPeriodPL">-</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">トータル利回り</div>
+          <div class="kpi-value" id="kpiTotalRate">-</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>資産推移チャート</h2>
+      <div style="position:relative; height:260px;">
+        <canvas id="assetChart"></canvas>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>口座別 収益ランキング</h2>
+        <div class="table-wrap">
+          <table id="accountRankTable">
+            <thead>
+              <tr><th>順位</th><th>口座名</th><th>総資産</th><th>損益</th><th>利回り</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>投資先（銘柄別）収益ランキング</h2>
+        <div class="table-wrap">
+          <table id="assetRankTable">
+            <thead>
+              <tr><th>順位</th><th>銘柄名</th><th>評価額</th><th>評価損益</th><th>損益率</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h2 style="margin:0;">各投資先チャート</h2>
+        <select id="symbolSelect" onchange="loadTradingView()">
+          <option value="TSE:7203">トヨタ自動車 (7203)</option>
+          <option value="TSE:8306">三菱UFJ FG (8306)</option>
+          <option value="TSE:9432">NTT (9432)</option>
+          <option value="TSE:8058">三菱商事 (8058)</option>
+          <option value="TSE:6758">ソニーグループ (6758)</option>
+          <option value="NASDAQ:NVDA">NVIDIA (NVDA)</option>
+          <option value="NASDAQ:AAPL">Apple (AAPL)</option>
+          <option value="NASDAQ:MSFT">Microsoft (MSFT)</option>
+          <option value="FX:USDJPY">米ドル/円 (USD/JPY)</option>
+          <option value="FX:EURJPY">ユーロ/円 (EUR/JPY)</option>
+          <option value="BINANCE:BTCJPY">ビットコイン (BTC/JPY)</option>
+          <option value="BINANCE:ETHJPY">イーサリアム (ETH/JPY)</option>
+          <option value="BINANCE:SOLJPY">ソラナ (SOL/JPY)</option>
+        </select>
+      </div>
+      <div id="tv-container"></div>
+    </div>
+
+    <div class="card">
+      <h2>AI 売買履歴・判断理由（最新20件）</h2>
       <div class="table-wrap">
-        <table id="accountRankTable">
+        <table id="historyTable">
           <thead>
-            <tr><th>順位</th><th>口座名</th><th>総資産</th><th>損益</th><th>利回り</th></tr>
+            <tr><th>日時</th><th>口座</th><th>売買</th><th>銘柄</th><th>受渡金額</th><th>AIの判断理由</th></tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
-    </div>
-    <div class="card">
-      <h2>投資先（銘柄別）収益ランキング</h2>
-      <div class="table-wrap">
-        <table id="assetRankTable">
-          <thead>
-            <tr><th>順位</th><th>銘柄名</th><th>評価額</th><th>評価損益</th><th>損益率</th></tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- TradingView チャート -->
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-      <h2 style="margin:0;">各投資先チャート</h2>
-      <select id="symbolSelect" onchange="loadTradingView()">
-        <option value="TSE:7203">トヨタ自動車 (7203)</option>
-        <option value="TSE:8306">三菱UFJ FG (8306)</option>
-        <option value="TSE:9432">NTT (9432)</option>
-        <option value="TSE:8058">三菱商事 (8058)</option>
-        <option value="TSE:6758">ソニーグループ (6758)</option>
-        <option value="NASDAQ:NVDA">NVIDIA (NVDA)</option>
-        <option value="NASDAQ:AAPL">Apple (AAPL)</option>
-        <option value="NASDAQ:MSFT">Microsoft (MSFT)</option>
-        <option value="FX:USDJPY">米ドル/円 (USD/JPY)</option>
-        <option value="FX:EURJPY">ユーロ/円 (EUR/JPY)</option>
-        <option value="BINANCE:BTCJPY">ビットコイン (BTC/JPY)</option>
-        <option value="BINANCE:ETHJPY">イーサリアム (ETH/JPY)</option>
-        <option value="BINANCE:SOLJPY">ソラナ (SOL/JPY)</option>
-      </select>
-    </div>
-    <div id="tv-container"></div>
-  </div>
-
-  <!-- AI売買履歴 -->
-  <div class="card">
-    <h2>AI 売買履歴・判断理由（最新20件）</h2>
-    <div class="table-wrap">
-      <table id="historyTable">
-        <thead>
-          <tr><th>日時</th><th>口座</th><th>売買</th><th>銘柄</th><th>受渡金額</th><th>AIの判断理由</th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
     </div>
   </div>
 
@@ -253,51 +286,107 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbx5VGbkBXisPW7ljkCFPKqtfeEfhTzlJ84Ai7JsOIdcs6wO1IBvWZdC2Q7b6XgIXLFX/exec";
     let rawData = null;
     let chartInstance = null;
+    let tvLoaded = false;
 
     const fmtYen = (n) => (n >= 0 ? "" : "-") + "¥" + Math.abs(Math.round(n)).toLocaleString();
     const fmtSignedYen = (n) => (n > 0 ? "+" : n < 0 ? "-" : "") + "¥" + Math.abs(Math.round(n)).toLocaleString();
     const fmtPct = (n) => (n > 0 ? "+" : "") + Number(n).toFixed(2) + "%";
     const plClass = (n) => (n > 0 ? "plus" : n < 0 ? "minus" : "");
 
-    function loadData() {
-      const status = document.getElementById("status");
-      status.textContent = "GASからデータを取得中...";
-
-      const oldScript = document.getElementById("gas-jsonp-script");
+    function jsonp(params, callbackName, onSuccess, onError) {
+      const oldScript = document.getElementById("script-" + callbackName);
       if (oldScript) oldScript.remove();
-
+      window[callbackName] = onSuccess;
+      const qs = new URLSearchParams({ ...params, callback: callbackName, t: Date.now() }).toString();
       const script = document.createElement("script");
-      script.id = "gas-jsonp-script";
-      script.src = API_URL + "?callback=onGasDataLoaded&t=" + Date.now();
-      script.onerror = function () {
-        status.textContent = "取得エラー: 通信がブロックされました";
-      };
+      script.id = "script-" + callbackName;
+      script.src = API_URL + "?" + qs;
+      script.onerror = onError || function () {};
       document.body.appendChild(script);
     }
 
-    function onGasDataLoaded(data) {
-      rawData = data;
-      document.getElementById("status").textContent = "最終更新: " + new Date().toLocaleString("ja-JP");
-      renderDashboard();
+    function sendOtp() {
+      const email = document.getElementById("authEmail").value.trim();
+      const msg = document.getElementById("authMsg");
+      if (!email) { msg.className = "auth-err"; msg.textContent = "メールアドレスを入力してください"; return; }
+      msg.className = "auth-msg";
+      msg.textContent = "送信中...";
+      jsonp({ action: "sendOtp", email }, "onSendOtp", (res) => {
+        if (res.ok) {
+          msg.className = "auth-msg";
+          msg.textContent = res.message;
+          document.getElementById("stepEmail").classList.add("hidden");
+          document.getElementById("stepCode").classList.remove("hidden");
+        } else {
+          msg.className = "auth-err";
+          msg.textContent = res.error || "送信に失敗しました";
+        }
+      });
+    }
+
+    function verifyOtp() {
+      const email = document.getElementById("authEmail").value.trim();
+      const code = document.getElementById("authCode").value.trim();
+      const msg = document.getElementById("authMsg");
+      msg.className = "auth-msg";
+      msg.textContent = "確認中...";
+      jsonp({ action: "verifyOtp", email, code }, "onVerifyOtp", (res) => {
+        if (res.ok && res.token) {
+          localStorage.setItem("ai_invest_token", res.token);
+          msg.textContent = "";
+          loadData();
+        } else {
+          msg.className = "auth-err";
+          msg.textContent = res.error || "認証に失敗しました";
+        }
+      });
+    }
+
+    function backToEmail() {
+      document.getElementById("stepCode").classList.add("hidden");
+      document.getElementById("stepEmail").classList.remove("hidden");
+      document.getElementById("authMsg").textContent = "";
+    }
+
+    function logout() {
+      localStorage.removeItem("ai_invest_token");
+      document.getElementById("dashboard").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+      backToEmail();
+    }
+
+    function loadData() {
+      const token = localStorage.getItem("ai_invest_token") || "";
+      const status = document.getElementById("status");
+      status.textContent = "GASからデータを取得中...";
+      jsonp({ action: "data", token }, "onGasDataLoaded", (res) => {
+        if (!res.ok && res.authRequired) {
+          document.getElementById("dashboard").classList.add("hidden");
+          document.getElementById("authScreen").classList.remove("hidden");
+          return;
+        }
+        document.getElementById("authScreen").classList.add("hidden");
+        document.getElementById("dashboard").classList.remove("hidden");
+        rawData = res;
+        status.textContent = "最終更新: " + new Date().toLocaleString("ja-JP");
+        renderDashboard();
+        if (!tvLoaded) { loadTradingView(); tvLoaded = true; }
+      }, () => {
+        status.textContent = "取得エラー: 通信がブロックされました";
+      });
     }
 
     function setPeriod(type, btn) {
       document.querySelectorAll(".btn-outline").forEach(b => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
-
       const end = new Date();
       const start = new Date();
       const toStr = (d) => d.toISOString().split("T")[0];
-
-      if (type === "day") {
-        start.setDate(end.getDate());
-      } else if (type === "week") {
-        start.setDate(end.getDate() - 7);
-      } else if (type === "month") {
-        start.setMonth(end.getMonth() - 1);
-      } else if (type === "year") {
-        start.setFullYear(end.getFullYear() - 1);
-      } else {
+      if (type === "day") start.setDate(end.getDate());
+      else if (type === "week") start.setDate(end.getDate() - 7);
+      else if (type === "month") start.setMonth(end.getMonth() - 1);
+      else if (type === "year") start.setFullYear(end.getFullYear() - 1);
+      else {
         document.getElementById("startDate").value = "";
         document.getElementById("endDate").value = "";
         renderDashboard();
@@ -310,31 +399,26 @@
 
     function renderDashboard() {
       if (!rawData) return;
-
       const accounts = (rawData.accounts || []).slice(1);
       const positions = (rawData.positions || []).slice(1);
       const history = (rawData.history || []).slice(1);
       const summary = (rawData.summary || []).slice(1);
-
       const startStr = document.getElementById("startDate").value;
       const endStr = document.getElementById("endDate").value;
 
       let totalInit = 0;
       let totalAssetNow = 0;
       const accMap = {};
-
       accounts.forEach(a => {
         const [id, name, initCap, cash] = a;
         totalInit += Number(initCap) || 0;
         accMap[id] = { id, name, initCap: Number(initCap) || 0, cash: Number(cash) || 0, posVal: 0 };
       });
-
       positions.forEach(p => {
         const accId = p[0];
         const val = Number(p[7]) || 0;
         if (accMap[accId]) accMap[accId].posVal += val;
       });
-
       const accList = Object.values(accMap).map(a => {
         const total = a.cash + a.posVal;
         totalAssetNow += total;
@@ -349,20 +433,15 @@
         if (endStr && d > endStr) return false;
         return true;
       });
-
       const dateTotals = {};
       filteredSummary.forEach(s => {
         const d = String(s[0]).slice(0, 10);
         if (!dateTotals[d]) dateTotals[d] = 0;
         dateTotals[d] += Number(s[3]) || 0;
       });
-
       const dates = Object.keys(dateTotals).sort();
       const totalSeries = dates.map(d => dateTotals[d]);
-      const periodPL = totalSeries.length >= 2
-        ? totalSeries[totalSeries.length - 1] - totalSeries[0]
-        : totalAssetNow - totalInit;
-
+      const periodPL = totalSeries.length >= 2 ? totalSeries[totalSeries.length - 1] - totalSeries[0] : totalAssetNow - totalInit;
       const totalRate = totalInit > 0 ? ((totalAssetNow - totalInit) / totalInit) * 100 : 0;
 
       document.getElementById("kpiTotalAsset").textContent = fmtYen(totalAssetNow);
@@ -400,8 +479,7 @@
         }
       });
 
-      const accTbody = document.querySelector("#accountRankTable tbody");
-      accTbody.innerHTML = accList.map((a, i) => `
+      document.querySelector("#accountRankTable tbody").innerHTML = accList.map((a, i) => `
         <tr>
           <td>${i + 1}位</td>
           <td>${a.name}</td>
@@ -426,8 +504,7 @@
         return { ...a, rate };
       }).sort((a, b) => b.pl - a.pl);
 
-      const assetTbody = document.querySelector("#assetRankTable tbody");
-      assetTbody.innerHTML = assetList.map((a, i) => `
+      document.querySelector("#assetRankTable tbody").innerHTML = assetList.map((a, i) => `
         <tr>
           <td>${i + 1}位</td>
           <td>${a.name}</td>
@@ -437,8 +514,7 @@
         </tr>
       `).join("") || '<tr><td colspan="5" style="color:var(--muted)">まだ保有銘柄がありません（GASで runDailyCycle を実行すると売買されます）</td></tr>';
 
-      const histTbody = document.querySelector("#historyTable tbody");
-      histTbody.innerHTML = history.slice(-20).reverse().map(h => {
+      document.querySelector("#historyTable tbody").innerHTML = history.slice(-20).reverse().map(h => {
         const [dt, accId, , name, action, , , , amount, reason] = h;
         const badge = action === "BUY" ? "badge-buy" : "badge-sell";
         const dStr = dt ? new Date(dt).toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }) : "";
@@ -474,7 +550,6 @@
     }
 
     loadData();
-    loadTradingView();
   </script>
 </body>
 </html>
