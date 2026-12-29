@@ -7,14 +7,15 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --plus: #22c55e;
-      --minus: #ef4444;
-      --border: #334155;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --plus: #16a34a;
+      --minus: #dc2626;
+      --border: #e2e8f0;
+      --kpi-bg: #f8fafc;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -33,21 +34,22 @@
       gap: 10px;
       margin-bottom: 16px;
     }
-    h1 { font-size: 1.3rem; }
+    h1 { font-size: 1.3rem; color: var(--text); }
     h2 { font-size: 1rem; margin-bottom: 12px; color: var(--accent); }
     .btn {
       background: var(--accent);
-      color: #0f172a;
+      color: #ffffff;
       border: none;
       padding: 8px 14px;
       border-radius: 6px;
       font-weight: bold;
       cursor: pointer;
     }
+    .btn:hover { background: #0369a1; }
     .btn-outline {
-      background: transparent;
+      background: #ffffff;
       color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid #cbd5e1;
       padding: 6px 12px;
       border-radius: 6px;
       cursor: pointer;
@@ -55,7 +57,7 @@
     }
     .btn-outline.active {
       background: var(--accent);
-      color: #0f172a;
+      color: #ffffff;
       border-color: var(--accent);
       font-weight: bold;
     }
@@ -65,6 +67,7 @@
       border-radius: 10px;
       padding: 16px;
       margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     }
     .grid-2 {
       display: grid;
@@ -75,18 +78,18 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 4px;
     }
     .kpi {
-      background: #0f172a;
+      background: var(--kpi-bg);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 12px;
     }
     .kpi-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
-    .kpi-value { font-size: 1.25rem; font-weight: bold; }
-    .plus { color: var(--plus); }
-    .minus { color: var(--minus); }
+    .kpi-value { font-size: 1.25rem; font-weight: bold; color: var(--text); }
+    .plus { color: var(--plus); font-weight: 600; }
+    .minus { color: var(--minus); font-weight: 600; }
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -95,9 +98,9 @@
       margin-bottom: 12px;
     }
     input[type="date"], select {
-      background: #0f172a;
+      background: #ffffff;
       color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid #cbd5e1;
       padding: 6px 10px;
       border-radius: 6px;
       font-size: 0.85rem;
@@ -114,7 +117,7 @@
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
     }
-    th { color: var(--muted); font-weight: 600; }
+    th { color: var(--muted); font-weight: 600; background: #f8fafc; }
     .badge {
       display: inline-block;
       padding: 2px 6px;
@@ -122,8 +125,8 @@
       font-size: 0.72rem;
       font-weight: bold;
     }
-    .badge-buy { background: rgba(34,197,94,0.2); color: var(--plus); }
-    .badge-sell { background: rgba(239,68,68,0.2); color: var(--minus); }
+    .badge-buy { background: #dcfce7; color: #15803d; }
+    .badge-sell { background: #fee2e2; color: #b91c1c; }
     #status { font-size: 0.8rem; color: var(--muted); }
     #tv-container { width: 100%; height: 380px; }
     @media (max-width: 600px) {
@@ -260,7 +263,6 @@
       const status = document.getElementById("status");
       status.textContent = "GASからデータを取得中...";
 
-      // JSONPでGASから安全にデータを取得（Failed to fetch回避）
       const oldScript = document.getElementById("gas-jsonp-script");
       if (oldScript) oldScript.remove();
 
@@ -317,7 +319,6 @@
       const startStr = document.getElementById("startDate").value;
       const endStr = document.getElementById("endDate").value;
 
-      // 口座別現在評価額の集計
       let totalInit = 0;
       let totalAssetNow = 0;
       const accMap = {};
@@ -342,7 +343,6 @@
         return { ...a, total, pl, rate };
       }).sort((a, b) => b.pl - a.pl);
 
-      // 日次サマリーの期間フィルタ
       const filteredSummary = summary.filter(s => {
         const d = String(s[0]).slice(0, 10);
         if (startStr && d < startStr) return false;
@@ -365,7 +365,6 @@
 
       const totalRate = totalInit > 0 ? ((totalAssetNow - totalInit) / totalInit) * 100 : 0;
 
-      // KPI更新
       document.getElementById("kpiTotalAsset").textContent = fmtYen(totalAssetNow);
       document.getElementById("kpiInitCap").textContent = fmtYen(totalInit);
       const pEl = document.getElementById("kpiPeriodPL");
@@ -375,7 +374,6 @@
       rEl.textContent = fmtPct(totalRate);
       rEl.className = "kpi-value " + plClass(totalRate);
 
-      // 資産推移チャート
       if (chartInstance) chartInstance.destroy();
       const ctx = document.getElementById("assetChart").getContext("2d");
       chartInstance = new Chart(ctx, {
@@ -385,8 +383,8 @@
           datasets: [{
             label: "全口座 総資産 (円)",
             data: totalSeries.length ? totalSeries : [totalAssetNow],
-            borderColor: "#38bdf8",
-            backgroundColor: "rgba(56,189,248,0.12)",
+            borderColor: "#0284c7",
+            backgroundColor: "rgba(2,132,199,0.12)",
             fill: true,
             tension: 0.25
           }]
@@ -394,15 +392,14 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: "#f1f5f9" } } },
+          plugins: { legend: { labels: { color: "#0f172a" } } },
           scales: {
-            x: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } },
-            y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } }
+            x: { ticks: { color: "#475569" }, grid: { color: "#e2e8f0" } },
+            y: { ticks: { color: "#475569" }, grid: { color: "#e2e8f0" } }
           }
         }
       });
 
-      // 口座別ランキング
       const accTbody = document.querySelector("#accountRankTable tbody");
       accTbody.innerHTML = accList.map((a, i) => `
         <tr>
@@ -414,7 +411,6 @@
         </tr>
       `).join("") || '<tr><td colspan="5" style="color:var(--muted)">データがありません</td></tr>';
 
-      // 投資先（銘柄別）ランキング
       const assetMap = {};
       positions.forEach(p => {
         const [, code, name, , , , , val, pl] = p;
@@ -441,7 +437,6 @@
         </tr>
       `).join("") || '<tr><td colspan="5" style="color:var(--muted)">まだ保有銘柄がありません（GASで runDailyCycle を実行すると売買されます）</td></tr>';
 
-      // 売買履歴
       const histTbody = document.querySelector("#historyTable tbody");
       histTbody.innerHTML = history.slice(-20).reverse().map(h => {
         const [dt, accId, , name, action, , , , amount, reason] = h;
@@ -469,7 +464,7 @@
         symbol: symbol,
         interval: "D",
         timezone: "Asia/Tokyo",
-        theme: "dark",
+        theme: "light",
         style: "1",
         locale: "ja",
         enable_publishing: false,
