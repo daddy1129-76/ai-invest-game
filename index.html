@@ -256,17 +256,27 @@
     const fmtPct = (n) => (n > 0 ? "+" : "") + Number(n).toFixed(2) + "%";
     const plClass = (n) => (n > 0 ? "plus" : n < 0 ? "minus" : "");
 
-    async function loadData() {
+    function loadData() {
       const status = document.getElementById("status");
       status.textContent = "GASからデータを取得中...";
-      try {
-        const res = await fetch(API_URL);
-        rawData = await res.json();
-        status.textContent = "最終更新: " + new Date().toLocaleString("ja-JP");
-        renderDashboard();
-      } catch (e) {
-        status.textContent = "取得エラー: " + e.message;
-      }
+
+      // JSONPでGASから安全にデータを取得（Failed to fetch回避）
+      const oldScript = document.getElementById("gas-jsonp-script");
+      if (oldScript) oldScript.remove();
+
+      const script = document.createElement("script");
+      script.id = "gas-jsonp-script";
+      script.src = API_URL + "?callback=onGasDataLoaded&t=" + Date.now();
+      script.onerror = function () {
+        status.textContent = "取得エラー: 通信がブロックされました";
+      };
+      document.body.appendChild(script);
+    }
+
+    function onGasDataLoaded(data) {
+      rawData = data;
+      document.getElementById("status").textContent = "最終更新: " + new Date().toLocaleString("ja-JP");
+      renderDashboard();
     }
 
     function setPeriod(type, btn) {
