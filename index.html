@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI投資シミュレーション</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --plus: #22c55e;
+      --minus: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 1.3rem; }
+    h2 { font-size: 1rem; margin-bottom: 12px; color: var(--accent); }
+    .btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .btn-outline.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+      font-weight: bold;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 1.25rem; font-weight: bold; }
+    .plus { color: var(--plus); }
+    .minus { color: var(--minus); }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    input[type="date"], select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: bold;
+    }
+    .badge-buy { background: rgba(34,197,94,0.2); color: var(--plus); }
+    .badge-sell { background: rgba(239,68,68,0.2); color: var(--minus); }
+    #status { font-size: 0.8rem; color: var(--muted); }
+    #tv-container { width: 100%; height: 380px; }
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      #tv-container { height: 300px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>AI投資シミュレーション</h1>
+      <div id="status">データ読み込み中...</div>
+    </div>
+    <button class="btn" onclick="loadData()">最新データに更新</button>
+  </header>
+
+  <!-- 期間選択 & サマリー -->
+  <div class="card">
+    <h2>期間別サマリー（収益合計）</h2>
+    <div class="controls">
+      <button class="btn-outline" onclick="setPeriod('day', this)">日</button>
+      <button class="btn-outline" onclick="setPeriod('week', this)">週</button>
+      <button class="btn-outline" onclick="setPeriod('month', this)">月</button>
+      <button class="btn-outline" onclick="setPeriod('year', this)">年</button>
+      <button class="btn-outline active" onclick="setPeriod('all', this)">全期間</button>
+      <input type="date" id="startDate" onchange="renderDashboard()" />
+      <span style="color:var(--muted)">〜</span>
+      <input type="date" id="endDate" onchange="renderDashboard()" />
+    </div>
+    <div class="summary-row">
+      <div class="kpi">
+        <div class="kpi-label">現在の総資産（全口座合計）</div>
+        <div class="kpi-value" id="kpiTotalAsset">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">初期元本合計</div>
+        <div class="kpi-value" id="kpiInitCap">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">指定期間の損益合計</div>
+        <div class="kpi-value" id="kpiPeriodPL">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">トータル利回り</div>
+        <div class="kpi-value" id="kpiTotalRate">-</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 資産推移グラフ -->
+  <div class="card">
+    <h2>資産推移チャート</h2>
+    <div style="position:relative; height:260px;">
+      <canvas id="assetChart"></canvas>
+    </div>
+  </div>
+
+  <!-- ランキング -->
+  <div class="grid-2">
+    <div class="card">
+      <h2>口座別 収益ランキング</h2>
+      <div class="table-wrap">
+        <table id="accountRankTable">
+          <thead>
+            <tr><th>順位</th><th>口座名</th><th>総資産</th><th>損益</th><th>利回り</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2>投資先（銘柄別）収益ランキング</h2>
+      <div class="table-wrap">
+        <table id="assetRankTable">
+          <thead>
+            <tr><th>順位</th><th>銘柄名</th><th>評価額</th><th>評価損益</th><th>損益率</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TradingView チャート -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+      <h2 style="margin:0;">各投資先チャート</h2>
+      <select id="symbolSelect" onchange="loadTradingView()">
+        <option value="TSE:7203">トヨタ自動車 (7203)</option>
+        <option value="TSE:8306">三菱UFJ FG (8306)</option>
+        <option value="TSE:9432">NTT (9432)</option>
+        <option value="TSE:8058">三菱商事 (8058)</option>
+        <option value="TSE:6758">ソニーグループ (6758)</option>
+        <option value="NASDAQ:NVDA">NVIDIA (NVDA)</option>
+        <option value="NASDAQ:AAPL">Apple (AAPL)</option>
+        <option value="NASDAQ:MSFT">Microsoft (MSFT)</option>
+        <option value="FX:USDJPY">米ドル/円 (USD/JPY)</option>
+        <option value="FX:EURJPY">ユーロ/円 (EUR/JPY)</option>
+        <option value="BINANCE:BTCJPY">ビットコイン (BTC/JPY)</option>
+        <option value="BINANCE:ETHJPY">イーサリアム (ETH/JPY)</option>
+        <option value="BINANCE:SOLJPY">ソラナ (SOL/JPY)</option>
+      </select>
+    </div>
+    <div id="tv-container"></div>
+  </div>
+
+  <!-- AI売買履歴 -->
+  <div class="card">
+    <h2>AI 売買履歴・判断理由（最新20件）</h2>
+    <div class="table-wrap">
+      <table id="historyTable">
+        <thead>
+          <tr><th>日時</th><th>口座</th><th>売買</th><th>銘柄</th><th>受渡金額</th><th>AIの判断理由</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://s3.tradingview.com/tv.js"></script>
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbx5VGbkBXisPW7ljkCFPKqtfeEfhTzlJ84Ai7JsOIdcs6wO1IBvWZdC2Q7b6XgIXLFX/exec";
+    let rawData = null;
+    let chartInstance = null;
+
+    const fmtYen = (n) => (n >= 0 ? "" : "-") + "¥" + Math.abs(Math.round(n)).toLocaleString();
+    const fmtSignedYen = (n) => (n > 0 ? "+" : n < 0 ? "-" : "") + "¥" + Math.abs(Math.round(n)).toLocaleString();
+    const fmtPct = (n) => (n > 0 ? "+" : "") + Number(n).toFixed(2) + "%";
+    const plClass = (n) => (n > 0 ? "plus" : n < 0 ? "minus" : "");
+
+    async function loadData() {
+      const status = document.getElementById("status");
+      status.textContent = "GASからデータを取得中...";
+      try {
+        const res = await fetch(API_URL);
+        rawData = await res.json();
+        status.textContent = "最終更新: " + new Date().toLocaleString("ja-JP");
+        renderDashboard();
+      } catch (e) {
+        status.textContent = "取得エラー: " + e.message;
+      }
+    }
+
+    function setPeriod(type, btn) {
+      document.querySelectorAll(".btn-outline").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+
+      const end = new Date();
+      const start = new Date();
+      const toStr = (d) => d.toISOString().split("T")[0];
+
+      if (type === "day") {
+        start.setDate(end.getDate());
+      } else if (type === "week") {
+        start.setDate(end.getDate() - 7);
+      } else if (type === "month") {
+        start.setMonth(end.getMonth() - 1);
+      } else if (type === "year") {
+        start.setFullYear(end.getFullYear() - 1);
+      } else {
+        document.getElementById("startDate").value = "";
+        document.getElementById("endDate").value = "";
+        renderDashboard();
+        return;
+      }
+      document.getElementById("startDate").value = toStr(start);
+      document.getElementById("endDate").value = toStr(end);
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      if (!rawData) return;
+
+      const accounts = (rawData.accounts || []).slice(1);
+      const positions = (rawData.positions || []).slice(1);
+      const history = (rawData.history || []).slice(1);
+      const summary = (rawData.summary || []).slice(1);
+
+      const startStr = document.getElementById("startDate").value;
+      const endStr = document.getElementById("endDate").value;
+
+      // 口座別現在評価額の集計
+      let totalInit = 0;
+      let totalAssetNow = 0;
+      const accMap = {};
+
+      accounts.forEach(a => {
+        const [id, name, initCap, cash] = a;
+        totalInit += Number(initCap) || 0;
+        accMap[id] = { id, name, initCap: Number(initCap) || 0, cash: Number(cash) || 0, posVal: 0 };
+      });
+
+      positions.forEach(p => {
+        const accId = p[0];
+        const val = Number(p[7]) || 0;
+        if (accMap[accId]) accMap[accId].posVal += val;
+      });
+
+      const accList = Object.values(accMap).map(a => {
+        const total = a.cash + a.posVal;
+        totalAssetNow += total;
+        const pl = total - a.initCap;
+        const rate = a.initCap > 0 ? (pl / a.initCap) * 100 : 0;
+        return { ...a, total, pl, rate };
+      }).sort((a, b) => b.pl - a.pl);
+
+      // 日次サマリーの期間フィルタ
+      const filteredSummary = summary.filter(s => {
+        const d = String(s[0]).slice(0, 10);
+        if (startStr && d < startStr) return false;
+        if (endStr && d > endStr) return false;
+        return true;
+      });
+
+      const dateTotals = {};
+      filteredSummary.forEach(s => {
+        const d = String(s[0]).slice(0, 10);
+        if (!dateTotals[d]) dateTotals[d] = 0;
+        dateTotals[d] += Number(s[3]) || 0;
+      });
+
+      const dates = Object.keys(dateTotals).sort();
+      const totalSeries = dates.map(d => dateTotals[d]);
+      const periodPL = totalSeries.length >= 2
+        ? totalSeries[totalSeries.length - 1] - totalSeries[0]
+        : totalAssetNow - totalInit;
+
+      const totalRate = totalInit > 0 ? ((totalAssetNow - totalInit) / totalInit) * 100 : 0;
+
+      // KPI更新
+      document.getElementById("kpiTotalAsset").textContent = fmtYen(totalAssetNow);
+      document.getElementById("kpiInitCap").textContent = fmtYen(totalInit);
+      const pEl = document.getElementById("kpiPeriodPL");
+      pEl.textContent = fmtSignedYen(periodPL);
+      pEl.className = "kpi-value " + plClass(periodPL);
+      const rEl = document.getElementById("kpiTotalRate");
+      rEl.textContent = fmtPct(totalRate);
+      rEl.className = "kpi-value " + plClass(totalRate);
+
+      // 資産推移チャート
+      if (chartInstance) chartInstance.destroy();
+      const ctx = document.getElementById("assetChart").getContext("2d");
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: dates.length ? dates : ["現在"],
+          datasets: [{
+            label: "全口座 総資産 (円)",
+            data: totalSeries.length ? totalSeries : [totalAssetNow],
+            borderColor: "#38bdf8",
+            backgroundColor: "rgba(56,189,248,0.12)",
+            fill: true,
+            tension: 0.25
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#f1f5f9" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } }
+          }
+        }
+      });
+
+      // 口座別ランキング
+      const accTbody = document.querySelector("#accountRankTable tbody");
+      accTbody.innerHTML = accList.map((a, i) => `
+        <tr>
+          <td>${i + 1}位</td>
+          <td>${a.name}</td>
+          <td>${fmtYen(a.total)}</td>
+          <td class="${plClass(a.pl)}">${fmtSignedYen(a.pl)}</td>
+          <td class="${plClass(a.rate)}">${fmtPct(a.rate)}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="5" style="color:var(--muted)">データがありません</td></tr>';
+
+      // 投資先（銘柄別）ランキング
+      const assetMap = {};
+      positions.forEach(p => {
+        const [, code, name, , , , , val, pl] = p;
+        const v = Number(val) || 0;
+        const profit = Number(pl) || 0;
+        if (!assetMap[code]) assetMap[code] = { name, val: 0, pl: 0 };
+        assetMap[code].val += v;
+        assetMap[code].pl += profit;
+      });
+      const assetList = Object.values(assetMap).map(a => {
+        const cost = a.val - a.pl;
+        const rate = cost > 0 ? (a.pl / cost) * 100 : 0;
+        return { ...a, rate };
+      }).sort((a, b) => b.pl - a.pl);
+
+      const assetTbody = document.querySelector("#assetRankTable tbody");
+      assetTbody.innerHTML = assetList.map((a, i) => `
+        <tr>
+          <td>${i + 1}位</td>
+          <td>${a.name}</td>
+          <td>${fmtYen(a.val)}</td>
+          <td class="${plClass(a.pl)}">${fmtSignedYen(a.pl)}</td>
+          <td class="${plClass(a.rate)}">${fmtPct(a.rate)}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="5" style="color:var(--muted)">まだ保有銘柄がありません（GASで runDailyCycle を実行すると売買されます）</td></tr>';
+
+      // 売買履歴
+      const histTbody = document.querySelector("#historyTable tbody");
+      histTbody.innerHTML = history.slice(-20).reverse().map(h => {
+        const [dt, accId, , name, action, , , , amount, reason] = h;
+        const badge = action === "BUY" ? "badge-buy" : "badge-sell";
+        const dStr = dt ? new Date(dt).toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }) : "";
+        return `
+          <tr>
+            <td>${dStr}</td>
+            <td>${accId}</td>
+            <td><span class="badge ${badge}">${action}</span></td>
+            <td>${name}</td>
+            <td>${fmtYen(Number(amount) || 0)}</td>
+            <td style="white-space:normal; min-width:180px;">${reason || ""}</td>
+          </tr>
+        `;
+      }).join("") || '<tr><td colspan="6" style="color:var(--muted)">売買履歴はまだありません</td></tr>';
+    }
+
+    function loadTradingView() {
+      const symbol = document.getElementById("symbolSelect").value;
+      const container = document.getElementById("tv-container");
+      container.innerHTML = "";
+      new TradingView.widget({
+        autosize: true,
+        symbol: symbol,
+        interval: "D",
+        timezone: "Asia/Tokyo",
+        theme: "dark",
+        style: "1",
+        locale: "ja",
+        enable_publishing: false,
+        allow_symbol_change: true,
+        container_id: "tv-container"
+      });
+    }
+
+    loadData();
+    loadTradingView();
+  </script>
+</body>
+</html>
