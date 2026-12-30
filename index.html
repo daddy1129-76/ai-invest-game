@@ -3,254 +3,285 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI投資シミュレーション</title>
+  <title>AI自動売買シミュレーション ダッシュボード</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
   <style>
     :root {
-      --bg: #f1f5f9;
+      --bg: #f4f6f9;
       --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --accent: #0284c7;
-      --plus: #16a34a;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #0369a1;
+      --primary-hover: #0284c7;
+      --border: #e5e7eb;
+      --plus: #059669;
       --minus: #dc2626;
-      --border: #e2e8f0;
-      --kpi-bg: #f8fafc;
+      --sub-bg: #f8fafc;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 16px;
-      max-width: 1100px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1180px;
       margin: 0 auto;
+      padding: 20px 16px 48px;
     }
     header {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 16px;
+      gap: 12px;
+      margin-bottom: 18px;
     }
-    h1 { font-size: 1.3rem; color: var(--text); }
-    h2 { font-size: 1rem; margin-bottom: 12px; color: var(--accent); }
-    .btn {
-      background: var(--accent);
-      color: #ffffff;
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--primary);
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
       border: none;
+      border-radius: 6px;
       padding: 8px 14px;
-      border-radius: 6px;
-      font-weight: bold;
+      font-size: 0.88rem;
       cursor: pointer;
     }
-    .btn:hover { background: #0369a1; }
-    .btn-outline {
-      background: #ffffff;
+    button:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #fff;
       color: var(--text);
-      border: 1px solid #cbd5e1;
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.85rem;
+      border: 1px solid var(--border);
     }
-    .btn-outline.active {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-      font-weight: bold;
-    }
+    button.secondary:hover { background: #f3f4f6; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 16px;
-      margin-bottom: 16px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
-    .auth-box {
-      max-width: 420px;
-      margin: 60px auto;
-      text-align: center;
-    }
-    .auth-box input {
-      width: 100%;
-      padding: 10px;
-      margin: 10px 0;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      font-size: 1rem;
-    }
-    .auth-msg { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
-    .auth-err { font-size: 0.85rem; color: var(--minus); margin-top: 8px; }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 16px;
-    }
-    .summary-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 12px;
-      margin-bottom: 8px;
-    }
-    .kpi {
-      background: var(--kpi-bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-    }
-    .kpi-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
-    .kpi-value { font-size: 1.15rem; font-weight: bold; color: var(--text); }
-    .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-    .plus { color: var(--plus); font-weight: 600; }
-    .minus { color: var(--minus); font-weight: 600; }
-    .controls {
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      color: var(--primary);
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
+      gap: 8px;
     }
-    input[type="date"], select {
-      background: #ffffff;
-      color: var(--text);
-      border: 1px solid #cbd5e1;
-      padding: 6px 10px;
-      border-radius: 6px;
-      font-size: 0.85rem;
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
     }
-    .table-wrap { overflow-x: auto; }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .kpi-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .plus { color: var(--plus); }
+    .minus { color: var(--minus); }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.82rem;
+      font-size: 0.88rem;
+      min-width: 680px;
     }
     th, td {
-      text-align: left;
-      padding: 8px;
+      padding: 10px 8px;
       border-bottom: 1px solid var(--border);
-      white-space: nowrap;
+      text-align: left;
+      vertical-align: middle;
     }
-    th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+    th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+    .acc-toggle {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-weight: 600;
+      padding: 0;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-align: left;
+    }
+    .acc-toggle:hover {
+      background: none;
+      text-decoration: underline;
+    }
+    .acc-detail-row td {
+      background: var(--sub-bg);
+      padding: 12px 16px;
+    }
+    .detail-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      padding: 12px;
+    }
+    .detail-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.84rem;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+    .detail-table {
+      width: 100%;
+      min-width: 560px;
+      font-size: 0.82rem;
+    }
+    .detail-table th, .detail-table td {
+      padding: 7px 6px;
+    }
     .badge {
       display: inline-block;
-      padding: 2px 6px;
-      border-radius: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
       font-size: 0.72rem;
-      font-weight: bold;
+      font-weight: 600;
+      background: #e0f2fe;
+      color: #0369a1;
     }
-    .badge-buy { background: #dcfce7; color: #15803d; }
-    .badge-sell { background: #fee2e2; color: #b91c1c; }
-    .note-box {
-      font-size: 0.78rem;
-      color: var(--muted);
-      background: #f8fafc;
-      border: 1px solid var(--border);
+    .badge.buy { background: #dcfce7; color: #166534; }
+    .badge.sell { background: #fee2e2; color: #991b1b; }
+    select {
+      padding: 6px 10px;
       border-radius: 6px;
-      padding: 10px 12px;
-      margin-top: 8px;
-      line-height: 1.5;
+      border: 1px solid #cbd5e1;
+      font-size: 0.88rem;
+      background: #fff;
     }
-    #status { font-size: 0.8rem; color: var(--muted); }
-    #tv-container { width: 100%; height: 380px; }
-    .hidden { display: none; }
-    @media (max-width: 600px) {
-      body { padding: 10px; }
-      #tv-container { height: 300px; }
+    #login-screen {
+      max-width: 400px;
+      margin: 80px auto;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
     }
+    #login-screen h2 {
+      margin-top: 0;
+      color: var(--primary);
+      font-size: 1.2rem;
+    }
+    #login-screen input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 0.95rem;
+    }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 0.84rem; }
   </style>
 </head>
 <body>
 
-  <!-- 2段階認証ログイン画面 -->
-  <div id="authScreen" class="card auth-box">
-    <h2>AI投資シミュレーション 認証</h2>
-    <p style="font-size:0.85rem; color:var(--muted);">登録済みのメールアドレスに6桁の認証コードを送信します。</p>
-    <div id="stepEmail">
-      <input type="email" id="authEmail" placeholder="メールアドレス" />
-      <button class="btn" style="width:100%;" onclick="sendOtp()">認証コードを送信</button>
+  <!-- ログイン画面（メール6桁認証） -->
+  <div id="login-screen" class="hidden">
+    <h2>AI投資ゲーム ログイン</h2>
+    <p class="muted">登録済みメールアドレスに6桁の認証コードを送信します。</p>
+    <input type="email" id="login-email" placeholder="メールアドレス" />
+    <button id="send-otp-btn" style="width:100%; margin-bottom:12px;">認証コードを送信</button>
+    <div id="otp-area" class="hidden">
+      <input type="text" id="login-code" placeholder="6桁の認証コード" maxlength="6" />
+      <button id="verify-otp-btn" style="width:100%;">ログイン</button>
     </div>
-    <div id="stepCode" class="hidden">
-      <input type="text" id="authCode" placeholder="6桁の認証コード" maxlength="6" />
-      <button class="btn" style="width:100%;" onclick="verifyOtp()">ログイン</button>
-      <button class="btn-outline" style="width:100%; margin-top:8px;" onclick="backToEmail()">メールアドレス入力に戻る</button>
-    </div>
-    <div id="authMsg" class="auth-msg"></div>
+    <p id="login-msg" class="muted" style="margin-top:10px;"></p>
   </div>
 
-  <!-- ダッシュボード本体 -->
-  <div id="dashboard" class="hidden">
+  <!-- メインダッシュボード -->
+  <div id="app" class="container hidden">
     <header>
-      <div>
-        <h1>AI投資シミュレーション</h1>
-        <div id="status">データ読み込み中...</div>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <button class="btn" onclick="loadData()">最新データに更新</button>
-        <button class="btn-outline" onclick="logout()">ログアウト</button>
+      <h1>AI自動売買シミュレーション ダッシュボード</h1>
+      <div class="header-actions">
+        <span id="last-updated" class="muted"></span>
+        <button id="refresh-btn">更新</button>
+        <button id="logout-btn" class="secondary">ログアウト</button>
       </div>
     </header>
 
-    <div class="card">
-      <h2>期間別サマリー（税引前・税金・税引後）</h2>
-      <div class="controls">
-        <button class="btn-outline" onclick="setPeriod('day', this)">日</button>
-        <button class="btn-outline" onclick="setPeriod('week', this)">週</button>
-        <button class="btn-outline" onclick="setPeriod('month', this)">月</button>
-        <button class="btn-outline" onclick="setPeriod('year', this)">年</button>
-        <button class="btn-outline active" onclick="setPeriod('all', this)">全期間</button>
-        <input type="date" id="startDate" onchange="renderDashboard()" />
-        <span style="color:var(--muted)">〜</span>
-        <input type="date" id="endDate" onchange="renderDashboard()" />
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">総資産合計</div>
+        <div class="kpi-value" id="kpi-total-asset">¥0</div>
       </div>
-      <div class="summary-row">
-        <div class="kpi">
-          <div class="kpi-label">現在の総資産（税引前評価額）</div>
-          <div class="kpi-value" id="kpiTotalAsset">-</div>
-          <div class="kpi-sub" id="kpiInitCap">元本: -</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">税引前 損益 / 利回り</div>
-          <div class="kpi-value" id="kpiPreTaxPL">-</div>
-          <div class="kpi-sub" id="kpiPreTaxRate">利回り: -</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">概算税金（利益時のみ）</div>
-          <div class="kpi-value" id="kpiTotalTax">-</div>
-          <div class="kpi-sub">売却時の想定税額合計</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">税引後 手取り損益 / 利回り</div>
-          <div class="kpi-value" id="kpiAfterTaxPL">-</div>
-          <div class="kpi-sub" id="kpiAfterTaxRate">利回り: -</div>
-        </div>
+      <div class="kpi">
+        <div class="kpi-label">税引前損益</div>
+        <div class="kpi-value" id="kpi-pretax">¥0</div>
       </div>
-      <div class="note-box">
-        <strong>適用している税率（概算）：</strong>
-        日本株・米国株・FX＝<strong>20.315%</strong>（申告分離課税：所得税15.315%＋住民税5%） ／ 仮想通貨・金・プラチナ＝<strong>20.0%</strong>（本来は総合課税で所得や保有期間により変動するため、ゲーム上の簡易目安として固定）。損失（マイナス）の場合は税金0円で計算しています。
+      <div class="kpi">
+        <div class="kpi-label">税金（概算）</div>
+        <div class="kpi-value" id="kpi-tax">¥0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">税引後損益</div>
+        <div class="kpi-value" id="kpi-aftertax">¥0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">税引後利回り</div>
+        <div class="kpi-value" id="kpi-yield">0.00%</div>
       </div>
     </div>
 
     <div class="card">
-      <h2>資産推移チャート</h2>
-      <div style="position:relative; height:260px;">
-        <canvas id="assetChart"></canvas>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>口座別 収益ランキング（税引前 / 税金 / 税引後）</h2>
+      <h2>口座別 収益ランキング（税引前 / 税金 / 税引後）<span class="muted" style="font-weight:400;">※口座名をクリックすると保有内訳を表示</span></h2>
       <div class="table-wrap">
-        <table id="accountRankTable">
+        <table>
           <thead>
             <tr>
-              <th>順位</th><th>口座名</th><th>総資産</th><th>適用税率</th>
-              <th>税引前損益</th><th>税金(概算)</th><th>税引後損益</th><th>税引後利回り</th>
+              <th>順位</th>
+              <th>口座名</th>
+              <th>総資産</th>
+              <th>適用税率</th>
+              <th>税引前損益</th>
+              <th>税金(概算)</th>
+              <th>税引後損益</th>
+              <th>税引後利回り</th>
             </tr>
           </thead>
-          <tbody></tbody>
+          <tbody id="account-tbody"></tbody>
         </table>
       </div>
     </div>
@@ -258,61 +289,75 @@
     <div class="card">
       <h2>投資先（銘柄別）収益ランキング（評価損益・税引後）</h2>
       <div class="table-wrap">
-        <table id="assetRankTable">
+        <table>
           <thead>
             <tr>
-              <th>順位</th><th>銘柄名</th><th>評価額</th><th>税率</th>
-              <th>税引前損益</th><th>税金(概算)</th><th>税引後損益</th><th>税引後利回り</th>
+              <th>順位</th>
+              <th>銘柄名</th>
+              <th>評価額</th>
+              <th>税率</th>
+              <th>税引前損益</th>
+              <th>税金(概算)</th>
+              <th>税引後損益</th>
+              <th>税引後利回り</th>
             </tr>
           </thead>
-          <tbody></tbody>
+          <tbody id="position-tbody"></tbody>
         </table>
       </div>
     </div>
 
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <h2 style="margin:0;">各投資先チャート</h2>
-        <select id="symbolSelect" onchange="loadTradingView()">
-          <option value="TVC:GOLD">金(ゴールド / USD)</option>
-          <option value="TVC:PLATINUM">プラチナ (USD)</option>
-          <option value="NASDAQ:NVDA">NVIDIA (NVDA)</option>
-          <option value="NASDAQ:AAPL">Apple (AAPL)</option>
-          <option value="NASDAQ:MSFT">Microsoft (MSFT)</option>
-          <option value="FX:USDJPY">米ドル/円 (USD/JPY)</option>
-          <option value="FX:EURJPY">ユーロ/円 (EUR/JPY)</option>
-          <option value="BINANCE:BTCJPY">ビットコイン (BTC/JPY)</option>
-          <option value="BINANCE:ETHJPY">イーサリアム (ETH/JPY)</option>
-          <option value="BINANCE:SOLJPY">ソラナ (SOL/JPY)</option>
-          <option value="TSE:7203">トヨタ自動車 (7203)</option>
-          <option value="TSE:8306">三菱UFJ FG (8306)</option>
-          <option value="TSE:9432">NTT (9432)</option>
-          <option value="TSE:8058">三菱商事 (8058)</option>
-          <option value="TSE:6758">ソニーグループ (6758)</option>
+      <h2>資産推移チャート（口座別）</h2>
+      <canvas id="assetChart" height="95"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>
+        各投資先チャート
+        <select id="tv-select">
+          <option value="TVC:GOLD">金（ゴールド）</option>
+          <option value="TVC:PLATINUM">プラチナ</option>
+          <option value="BINANCE:BTCJPY">ビットコイン（BTC）</option>
+          <option value="BINANCE:ETHJPY">イーサリアム（ETH）</option>
+          <option value="NASDAQ:NVDA">NVIDIA（NVDA）</option>
+          <option value="NASDAQ:AAPL">Apple（AAPL）</option>
+          <option value="FX:USDJPY">米ドル/円</option>
+          <option value="FX:EURJPY">ユーロ/円</option>
+          <option value="TSE:7203">トヨタ自動車（7203）</option>
         </select>
-      </div>
-      <div id="tv-container"></div>
+      </h2>
+      <div id="tv_chart_container" style="height:380px;"></div>
     </div>
 
     <div class="card">
       <h2>AI 売買履歴・判断理由（最新20件）</h2>
       <div class="table-wrap">
-        <table id="historyTable">
+        <table>
           <thead>
             <tr>
-              <th>日時</th><th>口座</th><th>売買</th><th>銘柄</th><th>受渡金額</th>
-              <th>税引前損益</th><th>税率</th><th>税金</th><th>税引後損益</th><th>AIの判断理由</th>
+              <th>日時</th>
+              <th>口座</th>
+              <th>売買</th>
+              <th>銘柄</th>
+              <th>受渡金額</th>
+              <th>税引前損益</th>
+              <th>税率</th>
+              <th>税金</th>
+              <th>税引後損益</th>
+              <th>AIの判断理由</th>
             </tr>
           </thead>
-          <tbody></tbody>
+          <tbody id="history-tbody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
-  <script src="https://s3.tradingview.com/tv.js"></script>
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbx5VGbkBXisPW7ljkCFPKqtfeEfhTzlJ84Ai7JsOIdcs6wO1IBvWZdC2Q7b6XgIXLFX/exec";
+    // ★ここを現在お使いのGASのWebアプリURL（.../exec）に書き換えてください
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/YOUR_DEPLOY_ID/exec';
+
     const TAX_RATES = {
       JP_STOCK: 0.20315,
       US_STOCK: 0.20315,
@@ -321,303 +366,392 @@
       COMMODITY: 0.20
     };
 
-    let rawData = null;
+    const CAT_LABELS = {
+      JP_STOCK: '日本株',
+      US_STOCK: '米国株',
+      FX: 'FX',
+      CRYPTO: '仮想通貨',
+      COMMODITY: '貴金属'
+    };
+
     let chartInstance = null;
-    let tvLoaded = false;
+    const expandedAccounts = new Set();
 
-    const fmtYen = (n) => (n >= 0 ? "" : "-") + "¥" + Math.abs(Math.round(n)).toLocaleString();
-    const fmtSignedYen = (n) => (n > 0 ? "+" : n < 0 ? "-" : "") + "¥" + Math.abs(Math.round(n)).toLocaleString();
-    const fmtPct = (n) => (n > 0 ? "+" : "") + Number(n).toFixed(2) + "%";
-    const plClass = (n) => (n > 0 ? "plus" : n < 0 ? "minus" : "");
-    const getTaxRate = (cat) => (TAX_RATES[cat] !== undefined ? TAX_RATES[cat] : 0.20315);
-
-    function jsonp(params, callbackName, onSuccess, onError) {
-      const oldScript = document.getElementById("script-" + callbackName);
-      if (oldScript) oldScript.remove();
-      window[callbackName] = onSuccess;
-      const qs = new URLSearchParams({ ...params, callback: callbackName, t: Date.now() }).toString();
-      const script = document.createElement("script");
-      script.id = "script-" + callbackName;
-      script.src = API_URL + "?" + qs;
-      script.onerror = onError || function () {};
-      document.body.appendChild(script);
-    }
-
-    function sendOtp() {
-      const email = document.getElementById("authEmail").value.trim();
-      const msg = document.getElementById("authMsg");
-      if (!email) { msg.className = "auth-err"; msg.textContent = "メールアドレスを入力してください"; return; }
-      msg.className = "auth-msg";
-      msg.textContent = "送信中...";
-      jsonp({ action: "sendOtp", email }, "onSendOtp", (res) => {
-        if (res.ok) {
-          msg.className = "auth-msg";
-          msg.textContent = res.message;
-          document.getElementById("stepEmail").classList.add("hidden");
-          document.getElementById("stepCode").classList.remove("hidden");
-        } else {
-          msg.className = "auth-err";
-          msg.textContent = res.error || "送信に失敗しました";
-        }
+    function jsonp(url) {
+      return new Promise((resolve, reject) => {
+        const cb = 'cb_' + Math.random().toString(36).slice(2);
+        const script = document.createElement('script');
+        window[cb] = (data) => {
+          delete window[cb];
+          script.remove();
+          resolve(data);
+        };
+        script.onerror = () => {
+          delete window[cb];
+          script.remove();
+          reject(new Error('通信エラー'));
+        };
+        script.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
+        document.body.appendChild(script);
       });
     }
 
-    function verifyOtp() {
-      const email = document.getElementById("authEmail").value.trim();
-      const code = document.getElementById("authCode").value.trim();
-      const msg = document.getElementById("authMsg");
-      msg.className = "auth-msg";
-      msg.textContent = "確認中...";
-      jsonp({ action: "verifyOtp", email, code }, "onVerifyOtp", (res) => {
-        if (res.ok && res.token) {
-          localStorage.setItem("ai_invest_token", res.token);
-          msg.textContent = "";
-          loadData();
-        } else {
-          msg.className = "auth-err";
-          msg.textContent = res.error || "認証に失敗しました";
-        }
-      });
+    function fmtYen(n, withSign = false) {
+      const v = Math.round(Number(n) || 0);
+      const abs = Math.abs(v).toLocaleString();
+      if (v < 0) return `-¥${abs}`;
+      if (withSign && v > 0) return `+¥${abs}`;
+      return `¥${abs}`;
     }
 
-    function backToEmail() {
-      document.getElementById("stepCode").classList.add("hidden");
-      document.getElementById("stepEmail").classList.remove("hidden");
-      document.getElementById("authMsg").textContent = "";
+    function clsPL(n) {
+      const v = Number(n) || 0;
+      if (v > 0) return 'plus';
+      if (v < 0) return 'minus';
+      return '';
     }
 
-    function logout() {
-      localStorage.removeItem("ai_invest_token");
-      document.getElementById("dashboard").classList.add("hidden");
-      document.getElementById("authScreen").classList.remove("hidden");
-      backToEmail();
+    function getTaxRate(cat) {
+      return TAX_RATES[cat] !== undefined ? TAX_RATES[cat] : 0.20315;
     }
 
-    function loadData() {
-      const token = localStorage.getItem("ai_invest_token") || "";
-      const status = document.getElementById("status");
-      status.textContent = "GASからデータを取得中...";
-      jsonp({ action: "data", token }, "onGasDataLoaded", (res) => {
-        if (!res.ok && res.authRequired) {
-          document.getElementById("dashboard").classList.add("hidden");
-          document.getElementById("authScreen").classList.remove("hidden");
-          return;
-        }
-        document.getElementById("authScreen").classList.add("hidden");
-        document.getElementById("dashboard").classList.remove("hidden");
-        rawData = res;
-        status.textContent = "最終更新: " + new Date().toLocaleString("ja-JP");
-        renderDashboard();
-        if (!tvLoaded) { loadTradingView(); tvLoaded = true; }
-      }, () => {
-        status.textContent = "取得エラー: 通信がブロックされました";
-      });
-    }
-
-    function setPeriod(type, btn) {
-      document.querySelectorAll(".btn-outline").forEach(b => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
-      const end = new Date();
-      const start = new Date();
-      const toStr = (d) => d.toISOString().split("T")[0];
-      if (type === "day") start.setDate(end.getDate());
-      else if (type === "week") start.setDate(end.getDate() - 7);
-      else if (type === "month") start.setMonth(end.getMonth() - 1);
-      else if (type === "year") start.setFullYear(end.getFullYear() - 1);
-      else {
-        document.getElementById("startDate").value = "";
-        document.getElementById("endDate").value = "";
-        renderDashboard();
-        return;
-      }
-      document.getElementById("startDate").value = toStr(start);
-      document.getElementById("endDate").value = toStr(end);
-      renderDashboard();
-    }
-
-    function renderDashboard() {
-      if (!rawData) return;
-      const accounts = (rawData.accounts || []).slice(1);
-      const positions = (rawData.positions || []).slice(1);
-      const history = (rawData.history || []).slice(1);
-      const summary = (rawData.summary || []).slice(1);
-      const startStr = document.getElementById("startDate").value;
-      const endStr = document.getElementById("endDate").value;
-
-      let totalInit = 0;
-      let totalAssetNow = 0;
-      let totalTaxEst = 0;
-      const accMap = {};
-
-      accounts.forEach(a => {
-        const [id, name, initCap, cash, cat] = a;
-        totalInit += Number(initCap) || 0;
-        accMap[id] = { id, name, initCap: Number(initCap) || 0, cash: Number(cash) || 0, cat, posVal: 0 };
-      });
-      positions.forEach(p => {
-        const accId = p[0];
-        const val = Number(p[7]) || 0;
-        if (accMap[accId]) accMap[accId].posVal += val;
-      });
-
-      const accList = Object.values(accMap).map(a => {
-        const total = a.cash + a.posVal;
-        totalAssetNow += total;
-        const preTaxPL = total - a.initCap;
-        const taxRate = getTaxRate(a.cat);
-        const tax = preTaxPL > 0 ? Math.round(preTaxPL * taxRate) : 0;
-        totalTaxEst += tax;
-        const afterTaxPL = preTaxPL - tax;
-        const afterTaxRate = a.initCap > 0 ? (afterTaxPL / a.initCap) * 100 : 0;
-        return { ...a, total, preTaxPL, taxRate, tax, afterTaxPL, afterTaxRate };
-      }).sort((a, b) => b.afterTaxPL - a.afterTaxPL);
-
-      const filteredSummary = summary.filter(s => {
-        const d = String(s[0]).slice(0, 10);
-        if (startStr && d < startStr) return false;
-        if (endStr && d > endStr) return false;
-        return true;
-      });
-      const dateTotals = {};
-      filteredSummary.forEach(s => {
-        const d = String(s[0]).slice(0, 10);
-        if (!dateTotals[d]) dateTotals[d] = 0;
-        dateTotals[d] += Number(s[3]) || 0;
-      });
-      const dates = Object.keys(dateTotals).sort();
-      const totalSeries = dates.map(d => dateTotals[d]);
-
-      const totalPreTaxPL = totalAssetNow - totalInit;
-      const totalPreTaxRate = totalInit > 0 ? (totalPreTaxPL / totalInit) * 100 : 0;
-      const totalAfterTaxPL = totalPreTaxPL - totalTaxEst;
-      const totalAfterTaxRate = totalInit > 0 ? (totalAfterTaxPL / totalInit) * 100 : 0;
-
-      document.getElementById("kpiTotalAsset").textContent = fmtYen(totalAssetNow);
-      document.getElementById("kpiInitCap").textContent = "元本: " + fmtYen(totalInit);
-
-      const preEl = document.getElementById("kpiPreTaxPL");
-      preEl.textContent = fmtSignedYen(totalPreTaxPL);
-      preEl.className = "kpi-value " + plClass(totalPreTaxPL);
-      document.getElementById("kpiPreTaxRate").textContent = "利回り: " + fmtPct(totalPreTaxRate);
-
-      document.getElementById("kpiTotalTax").textContent = fmtYen(totalTaxEst);
-
-      const aftEl = document.getElementById("kpiAfterTaxPL");
-      aftEl.textContent = fmtSignedYen(totalAfterTaxPL);
-      aftEl.className = "kpi-value " + plClass(totalAfterTaxPL);
-      document.getElementById("kpiAfterTaxRate").textContent = "利回り: " + fmtPct(totalAfterTaxRate);
-
-      if (chartInstance) chartInstance.destroy();
-      const ctx = document.getElementById("assetChart").getContext("2d");
-      chartInstance = new Chart(ctx, {
-        type: "line",
-        data: {
-          labels: dates.length ? dates : ["現在"],
-          datasets: [{
-            label: "全口座 総資産 (円)",
-            data: totalSeries.length ? totalSeries : [totalAssetNow],
-            borderColor: "#0284c7",
-            backgroundColor: "rgba(2,132,199,0.12)",
-            fill: true,
-            tension: 0.25
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: "#0f172a" } } },
-          scales: {
-            x: { ticks: { color: "#475569" }, grid: { color: "#e2e8f0" } },
-            y: { ticks: { color: "#475569" }, grid: { color: "#e2e8f0" } }
-          }
-        }
-      });
-
-      document.querySelector("#accountRankTable tbody").innerHTML = accList.map((a, i) => `
-        <tr>
-          <td>${i + 1}位</td>
-          <td>${a.name}</td>
-          <td>${fmtYen(a.total)}</td>
-          <td>${(a.taxRate * 100).toFixed(3).replace(/\.?0+$/, '')}%</td>
-          <td class="${plClass(a.preTaxPL)}">${fmtSignedYen(a.preTaxPL)}</td>
-          <td>${fmtYen(a.tax)}</td>
-          <td class="${plClass(a.afterTaxPL)}">${fmtSignedYen(a.afterTaxPL)}</td>
-          <td class="${plClass(a.afterTaxRate)}">${fmtPct(a.afterTaxRate)}</td>
-        </tr>
-      `).join("") || '<tr><td colspan="8" style="color:var(--muted)">データがありません</td></tr>';
-
-      const assetMap = {};
-      positions.forEach(p => {
-        const [, code, name, cat, , , , val, pl] = p;
-        const v = Number(val) || 0;
-        const profit = Number(pl) || 0;
-        if (!assetMap[code]) assetMap[code] = { name, cat, val: 0, pl: 0 };
-        assetMap[code].val += v;
-        assetMap[code].pl += profit;
-      });
-      const assetList = Object.values(assetMap).map(a => {
-        const cost = a.val - a.pl;
-        const taxRate = getTaxRate(a.cat);
-        const tax = a.pl > 0 ? Math.round(a.pl * taxRate) : 0;
-        const afterTaxPL = a.pl - tax;
-        const afterTaxRate = cost > 0 ? (afterTaxPL / cost) * 100 : 0;
-        return { ...a, taxRate, tax, afterTaxPL, afterTaxRate };
-      }).sort((a, b) => b.afterTaxPL - a.afterTaxPL);
-
-      document.querySelector("#assetRankTable tbody").innerHTML = assetList.map((a, i) => `
-        <tr>
-          <td>${i + 1}位</td>
-          <td>${a.name}</td>
-          <td>${fmtYen(a.val)}</td>
-          <td>${(a.taxRate * 100).toFixed(3).replace(/\.?0+$/, '')}%</td>
-          <td class="${plClass(a.pl)}">${fmtSignedYen(a.pl)}</td>
-          <td>${fmtYen(a.tax)}</td>
-          <td class="${plClass(a.afterTaxPL)}">${fmtSignedYen(a.afterTaxPL)}</td>
-          <td class="${plClass(a.afterTaxRate)}">${fmtPct(a.afterTaxRate)}</td>
-        </tr>
-      `).join("") || '<tr><td colspan="8" style="color:var(--muted)">まだ保有銘柄がありません（GASで runDailyCycle を実行すると売買されます）</td></tr>';
-
-      document.querySelector("#historyTable tbody").innerHTML = history.slice(-20).reverse().map(h => {
-        const [dt, accId, , name, action, , , , amount, reason, preTaxPL, taxRatePct, tax, afterTaxPL] = h;
-        const badge = action === "BUY" ? "badge-buy" : "badge-sell";
-        const dStr = dt ? new Date(dt).toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }) : "";
-        const isSell = action === "SELL";
-        return `
-          <tr>
-            <td>${dStr}</td>
-            <td>${accId}</td>
-            <td><span class="badge ${badge}">${action}</span></td>
-            <td>${name}</td>
-            <td>${fmtYen(Number(amount) || 0)}</td>
-            <td class="${isSell ? plClass(Number(preTaxPL) || 0) : ''}">${isSell ? fmtSignedYen(Number(preTaxPL) || 0) : '-'}</td>
-            <td>${taxRatePct ? taxRatePct + '%' : '-'}</td>
-            <td>${isSell ? fmtYen(Number(tax) || 0) : '-'}</td>
-            <td class="${isSell ? plClass(Number(afterTaxPL) || 0) : ''}">${isSell ? fmtSignedYen(Number(afterTaxPL) || 0) : '-'}</td>
-            <td style="white-space:normal; min-width:180px;">${reason || ""}</td>
-          </tr>
-        `;
-      }).join("") || '<tr><td colspan="10" style="color:var(--muted)">売買履歴はまだありません</td></tr>';
-    }
-
-    function loadTradingView() {
-      const symbol = document.getElementById("symbolSelect").value;
-      const container = document.getElementById("tv-container");
-      container.innerHTML = "";
+    function renderTradingView(symbol) {
+      const container = document.getElementById('tv_chart_container');
+      container.innerHTML = '';
+      if (typeof TradingView === 'undefined') return;
       new TradingView.widget({
         autosize: true,
         symbol: symbol,
-        interval: "D",
-        timezone: "Asia/Tokyo",
-        theme: "light",
-        style: "1",
-        locale: "ja",
+        interval: 'D',
+        timezone: 'Asia/Tokyo',
+        theme: 'light',
+        style: '1',
+        locale: 'ja',
         enable_publishing: false,
         allow_symbol_change: true,
-        container_id: "tv-container"
+        container_id: 'tv_chart_container'
       });
     }
 
-    loadData();
+    function showLogin(msg = '') {
+      document.getElementById('app').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-msg').textContent = msg;
+    }
+
+    function showApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+    }
+
+    async function loadDashboard() {
+      const token = localStorage.getItem('ai_invest_token') || '';
+      try {
+        const res = await jsonp(`${GAS_WEB_APP_URL}?action=data&token=${encodeURIComponent(token)}`);
+        if (!res.ok) {
+          if (res.authRequired) {
+            localStorage.removeItem('ai_invest_token');
+            showLogin('ログインが必要です。');
+            return;
+          }
+          alert(res.error || 'データ取得に失敗しました');
+          return;
+        }
+        showApp();
+        renderAll(res);
+        document.getElementById('last-updated').textContent = '更新: ' + new Date().toLocaleTimeString('ja-JP');
+      } catch (e) {
+        alert('データ読み込みに失敗しました: ' + e.message);
+      }
+    }
+
+    function toggleAccountDetail(accId) {
+      if (expandedAccounts.has(accId)) {
+        expandedAccounts.delete(accId);
+      } else {
+        expandedAccounts.add(accId);
+      }
+      const row = document.getElementById(`detail-${accId}`);
+      const arrow = document.getElementById(`arrow-${accId}`);
+      if (row) row.classList.toggle('hidden', !expandedAccounts.has(accId));
+      if (arrow) arrow.textContent = expandedAccounts.has(accId) ? '▼' : '▶';
+    }
+
+    function renderAll(data) {
+      const accounts = (data.accounts || []).slice(1);
+      const positions = (data.positions || []).slice(1);
+      const history = (data.history || []).slice(1);
+      const summary = (data.summary || []).slice(1);
+
+      const accNameMap = {};
+      accounts.forEach(a => { accNameMap[a[0]] = a[1]; });
+
+      let sumInit = 0;
+      let sumAsset = 0;
+      let sumPreTax = 0;
+      let sumTax = 0;
+
+      const accRows = accounts.map(a => {
+        const [accId, accName, initCapRaw, cashRaw, targetCat] = a;
+        const initCap = Number(initCapRaw) || 0;
+        const cash = Number(cashRaw) || 0;
+        const myPos = positions.filter(p => p[0] === accId && Number(p[4]) > 0);
+
+        let stockVal = 0;
+        let estTax = 0;
+        myPos.forEach(p => {
+          const val = Number(p[7]) || 0;
+          const pl = Number(p[8]) || 0;
+          stockVal += val;
+          if (pl > 0) estTax += Math.round(pl * getTaxRate(p[3]));
+        });
+
+        const totalAsset = Math.round(cash + stockVal);
+        const preTaxPL = totalAsset - initCap;
+        const afterTaxPL = preTaxPL - estTax;
+        const afterTaxYield = initCap > 0 ? (afterTaxPL / initCap) * 100 : 0;
+
+        sumInit += initCap;
+        sumAsset += totalAsset;
+        sumPreTax += preTaxPL;
+        sumTax += estTax;
+
+        const taxRateLabel = targetCat === 'ALL'
+          ? '混合(20/20.315%)'
+          : `${(getTaxRate(targetCat) * 100).toFixed(3).replace(/\.?0+$/, '')}%`;
+
+        return { accId, accName, initCap, cash, stockVal, totalAsset, taxRateLabel, preTaxPL, estTax, afterTaxPL, afterTaxYield, myPos };
+      });
+
+      // 税引後利回り(%)の降順でランキング
+      accRows.sort((a, b) => b.afterTaxYield - a.afterTaxYield);
+
+      const sumAfterTax = sumPreTax - sumTax;
+      const sumYield = sumInit > 0 ? (sumAfterTax / sumInit) * 100 : 0;
+
+      document.getElementById('kpi-total-asset').textContent = fmtYen(sumAsset);
+      const preEl = document.getElementById('kpi-pretax');
+      preEl.textContent = fmtYen(sumPreTax, true);
+      preEl.className = 'kpi-value ' + clsPL(sumPreTax);
+      document.getElementById('kpi-tax').textContent = fmtYen(sumTax);
+      const aftEl = document.getElementById('kpi-aftertax');
+      aftEl.textContent = fmtYen(sumAfterTax, true);
+      aftEl.className = 'kpi-value ' + clsPL(sumAfterTax);
+      const yldEl = document.getElementById('kpi-yield');
+      yldEl.textContent = `${sumYield >= 0 ? '+' : ''}${sumYield.toFixed(2)}%`;
+      yldEl.className = 'kpi-value ' + clsPL(sumYield);
+
+      // 口座別収益ランキング＋クリック開閉詳細
+      const accTbody = document.getElementById('account-tbody');
+      accTbody.innerHTML = accRows.map((r, idx) => {
+        const isOpen = expandedAccounts.has(r.accId);
+        const detailRowsHtml = r.myPos.length === 0
+          ? `<tr><td colspan="7" class="muted">保有銘柄はありません（現金のみ）</td></tr>`
+          : r.myPos.map(p => {
+              const cat = p[3] || '';
+              const qty = Number(p[4]) || 0;
+              const avg = Number(p[5]) || 0;
+              const cur = Number(p[6]) || 0;
+              const val = Number(p[7]) || 0;
+              const pl = Number(p[8]) || 0;
+              const ratePct = (getTaxRate(cat) * 100).toFixed(3).replace(/\.?0+$/, '');
+              return `
+                <tr>
+                  <td><span class="badge">${CAT_LABELS[cat] || cat}</span></td>
+                  <td>${p[2]} (${p[1]})</td>
+                  <td>${qty < 1 ? qty.toFixed(4) : qty.toFixed(2)}</td>
+                  <td>${fmtYen(avg)}</td>
+                  <td>${fmtYen(cur)}</td>
+                  <td>${fmtYen(val)}</td>
+                  <td class="${clsPL(pl)}">${fmtYen(pl, true)} <span class="muted">(${ratePct}%)</span></td>
+                </tr>`;
+            }).join('');
+
+        return `
+          <tr>
+            <td>${idx + 1}位</td>
+            <td>
+              <button type="button" class="acc-toggle" onclick="toggleAccountDetail('${r.accId}')">
+                <span id="arrow-${r.accId}">${isOpen ? '▼' : '▶'}</span>${r.accName}
+              </button>
+            </td>
+            <td>${fmtYen(r.totalAsset)}</td>
+            <td>${r.taxRateLabel}</td>
+            <td class="${clsPL(r.preTaxPL)}">${fmtYen(r.preTaxPL, true)}</td>
+            <td>${fmtYen(r.estTax)}</td>
+            <td class="${clsPL(r.afterTaxPL)}">${fmtYen(r.afterTaxPL, true)}</td>
+            <td class="${clsPL(r.afterTaxYield)}">${r.afterTaxYield.toFixed(2)}%</td>
+          </tr>
+          <tr id="detail-${r.accId}" class="acc-detail-row ${isOpen ? '' : 'hidden'}">
+            <td colspan="8">
+              <div class="detail-box">
+                <div class="detail-meta">
+                  <span><strong>初期元本:</strong> ${fmtYen(r.initCap)}</span>
+                  <span><strong>現金残高:</strong> ${fmtYen(r.cash)}</span>
+                  <span><strong>保有銘柄評価額:</strong> ${fmtYen(r.stockVal)}</span>
+                  <span><strong>保有銘柄数:</strong> ${r.myPos.length}銘柄</span>
+                </div>
+                <div class="table-wrap">
+                  <table class="detail-table">
+                    <thead>
+                      <tr>
+                        <th>カテゴリ</th>
+                        <th>銘柄名（コード）</th>
+                        <th>保有数量</th>
+                        <th>平均取得単価</th>
+                        <th>現在価格</th>
+                        <th>評価額</th>
+                        <th>評価損益（税率）</th>
+                      </tr>
+                    </thead>
+                    <tbody>${detailRowsHtml}</tbody>
+                  </table>
+                </div>
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+
+      // 銘柄別収益ランキング
+      const posMap = {};
+      positions.forEach(p => {
+        const qty = Number(p[4]) || 0;
+        if (qty <= 0) return;
+        const code = p[1];
+        const name = p[2];
+        const cat = p[3];
+        const avg = Number(p[5]) || 0;
+        const val = Number(p[7]) || 0;
+        const pl = Number(p[8]) || 0;
+        if (!posMap[code]) posMap[code] = { code, name, cat, val: 0, cost: 0, pl: 0 };
+        posMap[code].val += val;
+        posMap[code].cost += qty * avg;
+        posMap[code].pl += pl;
+      });
+      const posRows = Object.values(posMap).map(p => {
+        const rate = getTaxRate(p.cat);
+        const tax = p.pl > 0 ? Math.round(p.pl * rate) : 0;
+        const afterPL = p.pl - tax;
+        const yld = p.cost > 0 ? (afterPL / p.cost) * 100 : 0;
+        return { ...p, rate, tax, afterPL, yld };
+      }).sort((a, b) => b.yld - a.yld);
+
+      const posTbody = document.getElementById('position-tbody');
+      if (posRows.length === 0) {
+        posTbody.innerHTML = `<tr><td colspan="8" class="muted">まだ保有銘柄がありません（GASで runDailyCycle を実行すると売買されます）</td></tr>`;
+      } else {
+        posTbody.innerHTML = posRows.map((p, idx) => `
+          <tr>
+            <td>${idx + 1}位</td>
+            <td>${p.name} (${p.code})</td>
+            <td>${fmtYen(p.val)}</td>
+            <td>${(p.rate * 100).toFixed(3).replace(/\.?0+$/, '')}%</td>
+            <td class="${clsPL(p.pl)}">${fmtYen(p.pl, true)}</td>
+            <td>${fmtYen(p.tax)}</td>
+            <td class="${clsPL(p.afterPL)}">${fmtYen(p.afterPL, true)}</td>
+            <td class="${clsPL(p.yld)}">${p.yld.toFixed(2)}%</td>
+          </tr>`).join('');
+      }
+
+      // 資産推移チャート
+      const dates = [...new Set(summary.map(s => String(s[0]).slice(0, 10)))].sort();
+      const colors = ['#0284c7', '#16a34a', '#ea580c', '#9333ea', '#dc2626'];
+      const datasets = accounts.map((a, i) => {
+        const accId = a[0];
+        return {
+          label: a[1],
+          data: dates.map(d => {
+            const hit = summary.filter(s => String(s[0]).slice(0, 10) === d && s[1] === accId).pop();
+            return hit ? Number(hit[3]) : null;
+          }),
+          borderColor: colors[i % colors.length],
+          backgroundColor: colors[i % colors.length],
+          tension: 0.2,
+          fill: false
+        };
+      });
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(document.getElementById('assetChart'), {
+        type: 'line',
+        data: { labels: dates, datasets },
+        options: {
+          responsive: true,
+          interaction: { mode: 'index', intersect: false },
+          scales: { y: { ticks: { callback: v => '¥' + Number(v).toLocaleString() } } }
+        }
+      });
+
+      // 売買履歴（最新20件）
+      const histTbody = document.getElementById('history-tbody');
+      const latest = history.slice(-20).reverse();
+      if (latest.length === 0) {
+        histTbody.innerHTML = `<tr><td colspan="10" class="muted">売買履歴はまだありません</td></tr>`;
+      } else {
+        histTbody.innerHTML = latest.map(h => {
+          const dt = h[0] ? new Date(h[0]).toLocaleString('ja-JP', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+          const side = h[4];
+          const badge = side === 'BUY' ? '<span class="badge buy">BUY</span>' : '<span class="badge sell">SELL</span>';
+          const prePL = Number(h[10]) || 0;
+          const taxPct = h[11] !== undefined ? `${h[11]}%` : '';
+          const tax = Number(h[12]) || 0;
+          const aftPL = Number(h[13]) || 0;
+          return `
+            <tr>
+              <td>${dt}</td>
+              <td>${accNameMap[h[1]] || h[1]}</td>
+              <td>${badge}</td>
+              <td>${h[3]} (${h[2]})</td>
+              <td>${fmtYen(h[8], true)}</td>
+              <td class="${clsPL(prePL)}">${side === 'SELL' ? fmtYen(prePL, true) : '-'}</td>
+              <td>${taxPct}</td>
+              <td>${side === 'SELL' ? fmtYen(tax) : '-'}</td>
+              <td class="${clsPL(aftPL)}">${side === 'SELL' ? fmtYen(aftPL, true) : '-'}</td>
+              <td>${h[9] || ''}</td>
+            </tr>`;
+        }).join('');
+      }
+    }
+
+    document.getElementById('send-otp-btn').addEventListener('click', async () => {
+      const email = document.getElementById('login-email').value.trim();
+      if (!email) return;
+      document.getElementById('login-msg').textContent = '送信中...';
+      try {
+        const res = await jsonp(`${GAS_WEB_APP_URL}?action=sendOtp&email=${encodeURIComponent(email)}`);
+        document.getElementById('login-msg').textContent = res.ok ? res.message : res.error;
+        if (res.ok) document.getElementById('otp-area').classList.remove('hidden');
+      } catch (e) {
+        document.getElementById('login-msg').textContent = '送信に失敗しました';
+      }
+    });
+
+    document.getElementById('verify-otp-btn').addEventListener('click', async () => {
+      const email = document.getElementById('login-email').value.trim();
+      const code = document.getElementById('login-code').value.trim();
+      if (!email || !code) return;
+      document.getElementById('login-msg').textContent = '認証中...';
+      try {
+        const res = await jsonp(`${GAS_WEB_APP_URL}?action=verifyOtp&email=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`);
+        if (res.ok && res.token) {
+          localStorage.setItem('ai_invest_token', res.token);
+          loadDashboard();
+        } else {
+          document.getElementById('login-msg').textContent = res.error || '認証に失敗しました';
+        }
+      } catch (e) {
+        document.getElementById('login-msg').textContent = '認証通信に失敗しました';
+      }
+    });
+
+    document.getElementById('refresh-btn').addEventListener('click', loadDashboard);
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      localStorage.removeItem('ai_invest_token');
+      showLogin('ログアウトしました。');
+    });
+    document.getElementById('tv-select').addEventListener('change', (e) => renderTradingView(e.target.value));
+
+    renderTradingView('TVC:GOLD');
+    loadDashboard();
   </script>
 </body>
 </html>
