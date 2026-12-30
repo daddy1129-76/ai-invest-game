@@ -355,8 +355,7 @@
   </div>
 
   <script>
-    // ★ここを現在お使いのGASのWebアプリURL（.../exec）に書き換えてください
-    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/YOUR_DEPLOY_ID/exec';
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbx5VGbkBXisPW7ljkCFPKqtfeEfhTzlJ84Ai7JsOIdcs6wO1IBvWZdC2Q7b6XgIXLFX/exec';
 
     const TAX_RATES = {
       JP_STOCK: 0.20315,
@@ -377,19 +376,28 @@
     let chartInstance = null;
     const expandedAccounts = new Set();
 
-    function jsonp(url) {
+    function jsonp(url, timeoutMs = 15000) {
       return new Promise((resolve, reject) => {
         const cb = 'cb_' + Math.random().toString(36).slice(2);
         const script = document.createElement('script');
-        window[cb] = (data) => {
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('通信タイムアウト（GASのURL・デプロイ設定を確認してください）'));
+        }, timeoutMs);
+
+        function cleanup() {
+          clearTimeout(timer);
           delete window[cb];
-          script.remove();
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cb] = (data) => {
+          cleanup();
           resolve(data);
         };
         script.onerror = () => {
-          delete window[cb];
-          script.remove();
-          reject(new Error('通信エラー'));
+          cleanup();
+          reject(new Error('通信エラー（GASのアクセス権が「全員」になっているか確認してください）'));
         };
         script.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
         document.body.appendChild(script);
@@ -523,7 +531,6 @@
         return { accId, accName, initCap, cash, stockVal, totalAsset, taxRateLabel, preTaxPL, estTax, afterTaxPL, afterTaxYield, myPos };
       });
 
-      // 税引後利回り(%)の降順でランキング
       accRows.sort((a, b) => b.afterTaxYield - a.afterTaxYield);
 
       const sumAfterTax = sumPreTax - sumTax;
@@ -541,7 +548,6 @@
       yldEl.textContent = `${sumYield >= 0 ? '+' : ''}${sumYield.toFixed(2)}%`;
       yldEl.className = 'kpi-value ' + clsPL(sumYield);
 
-      // 口座別収益ランキング＋クリック開閉詳細
       const accTbody = document.getElementById('account-tbody');
       accTbody.innerHTML = accRows.map((r, idx) => {
         const isOpen = expandedAccounts.has(r.accId);
@@ -612,7 +618,6 @@
           </tr>`;
       }).join('');
 
-      // 銘柄別収益ランキング
       const posMap = {};
       positions.forEach(p => {
         const qty = Number(p[4]) || 0;
@@ -653,7 +658,6 @@
           </tr>`).join('');
       }
 
-      // 資産推移チャート
       const dates = [...new Set(summary.map(s => String(s[0]).slice(0, 10)))].sort();
       const colors = ['#0284c7', '#16a34a', '#ea580c', '#9333ea', '#dc2626'];
       const datasets = accounts.map((a, i) => {
@@ -681,7 +685,6 @@
         }
       });
 
-      // 売買履歴（最新20件）
       const histTbody = document.getElementById('history-tbody');
       const latest = history.slice(-20).reverse();
       if (latest.length === 0) {
@@ -721,7 +724,7 @@
         document.getElementById('login-msg').textContent = res.ok ? res.message : res.error;
         if (res.ok) document.getElementById('otp-area').classList.remove('hidden');
       } catch (e) {
-        document.getElementById('login-msg').textContent = '送信に失敗しました';
+        document.getElementById('login-msg').textContent = e.message || '送信に失敗しました';
       }
     });
 
@@ -739,7 +742,7 @@
           document.getElementById('login-msg').textContent = res.error || '認証に失敗しました';
         }
       } catch (e) {
-        document.getElementById('login-msg').textContent = '認証通信に失敗しました';
+        document.getElementById('login-msg').textContent = e.message || '認証通信に失敗しました';
       }
     });
 
