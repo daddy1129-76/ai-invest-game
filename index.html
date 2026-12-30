@@ -154,7 +154,18 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #fff;
-      padding: 12px;
+      padding: 14px;
+    }
+    .detail-section-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 12px 0 6px;
+      padding-left: 8px;
+      border-left: 3px solid var(--primary);
+    }
+    .detail-section-title:first-of-type {
+      margin-top: 4px;
     }
     .detail-meta {
       display: flex;
@@ -162,11 +173,13 @@
       gap: 16px;
       font-size: 0.84rem;
       margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--border);
       color: var(--text);
     }
     .detail-table {
       width: 100%;
-      min-width: 560px;
+      min-width: 680px;
       font-size: 0.82rem;
     }
     .detail-table th, .detail-table td {
@@ -266,7 +279,7 @@
     </div>
 
     <div class="card">
-      <h2>口座別 収益ランキング（税引前 / 税金 / 税引後）<span class="muted" style="font-weight:400;">※口座名をクリックすると保有内訳を表示</span></h2>
+      <h2>口座別 収益ランキング（税引前 / 税金 / 税引後）<span class="muted" style="font-weight:400;">※口座名をクリックすると保有内訳・過去の取引履歴を表示</span></h2>
       <div class="table-wrap">
         <table>
           <thead>
@@ -412,6 +425,31 @@
       return `¥${abs}`;
     }
 
+    function fmtDate(d) {
+      if (!d) return '-';
+      const dt = new Date(d);
+      if (isNaN(dt.getTime())) return '-';
+      return dt.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+    }
+
+    function fmtDateTime(d) {
+      if (!d) return '-';
+      const dt = new Date(d);
+      if (isNaN(dt.getTime())) return '-';
+      return dt.toLocaleString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function calcHoldDays(fromDate, toDate) {
+      if (!fromDate || !toDate) return null;
+      const d1 = new Date(fromDate);
+      const d2 = new Date(toDate);
+      if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return null;
+      const startDay = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate());
+      const endDay = new Date(d2.getFullYear(), d2.getMonth(), d2.getDate());
+      const diffDays = Math.floor((endDay - startDay) / (1000 * 60 * 60 * 24));
+      return Math.max(0, diffDays);
+    }
+
     function clsPL(n) {
       const v = Number(n) || 0;
       if (v > 0) return 'plus';
@@ -490,9 +528,34 @@
       const positions = (data.positions || []).slice(1);
       const history = (data.history || []).slice(1);
       const summary = (data.summary || []).slice(1);
+      const now = new Date();
 
       const accNameMap = {};
       accounts.forEach(a => { accNameMap[a[0]] = a[1]; });
+
+      // 口座×銘柄ごとの「BUY日（初回/直近）」を時系列で追跡して保有日数を算出
+      const buyDateByAccCode = {}; // { "ACC-01__NVDA": Date }
+      const historyWithMeta = history.map(h => {
+        const accId = h[1];
+        const code = h[2];
+        const side = h[4];
+        const dt = h[0] ? new Date(h[0]) : null;
+        const key = `${accId}__${code}`;
+        let holdDays = null;
+        let matchedBuyDate = null;
+
+        if (side === 'BUY' && dt && !isNaN(dt.getTime())) {
+          if (!buyDateByAccCode[key]) {
+            buyDateByAccCode[key] = dt;
+          }
+        } else if (side === 'SELL' && dt && !isNaN(dt.getTime())) {
+          matchedBuyDate = buyDateByAccCode[key] || null;
+          if (matchedBuyDate) {
+            holdDays = calcHoldDays(matchedBuyDate, dt);
+          }
+        }
+        return { raw: h, dt, side, accId, code, matchedBuyDate, holdDays };
+      });
 
       let sumInit = 0;
       let sumAsset = 0;
@@ -504,6 +567,7 @@
         const initCap = Number(initCapRaw) || 0;
         const cash = Number(cashRaw) || 0;
         const myPos = positions.filter(p => p[0] === accId && Number(p[4]) > 0);
+        const myHistory = historyWithMeta.filter(m => m.accId === accId).reverse();
 
         let stockVal = 0;
         let estTax = 0;
@@ -528,7 +592,7 @@
           ? '混合(20/20.315%)'
           : `${(getTaxRate(targetCat) * 100).toFixed(3).replace(/\.?0+$/, '')}%`;
 
-        return { accId, accName, initCap, cash, stockVal, totalAsset, taxRateLabel, preTaxPL, estTax, afterTaxPL, afterTaxYield, myPos };
+        return { accId, accName, initCap, cash, stockVal, totalAsset, taxRateLabel, preTaxPL, estTax, afterTaxPL, afterTaxYield, myPos, myHistory };
       });
 
       accRows.sort((a, b) => b.afterTaxYield - a.afterTaxYield);
@@ -551,25 +615,63 @@
       const accTbody = document.getElementById('account-tbody');
       accTbody.innerHTML = accRows.map((r, idx) => {
         const isOpen = expandedAccounts.has(r.accId);
-        const detailRowsHtml = r.myPos.length === 0
-          ? `<tr><td colspan="7" class="muted">保有銘柄はありません（現金のみ）</td></tr>`
+
+        // 上部：現在の取引中（保有ポジション）
+        const activeRowsHtml = r.myPos.length === 0
+          ? `<tr><td colspan="9" class="muted">現在保有中の銘柄はありません（現金のみ）</td></tr>`
           : r.myPos.map(p => {
               const cat = p[3] || '';
+              const code = p[1];
               const qty = Number(p[4]) || 0;
               const avg = Number(p[5]) || 0;
               const cur = Number(p[6]) || 0;
               const val = Number(p[7]) || 0;
               const pl = Number(p[8]) || 0;
               const ratePct = (getTaxRate(cat) * 100).toFixed(3).replace(/\.?0+$/, '');
+              const firstBuyDt = buyDateByAccCode[`${r.accId}__${code}`] || null;
+              const holdDays = firstBuyDt ? calcHoldDays(firstBuyDt, now) : null;
               return `
                 <tr>
                   <td><span class="badge">${CAT_LABELS[cat] || cat}</span></td>
-                  <td>${p[2]} (${p[1]})</td>
+                  <td>${p[2]} (${code})</td>
+                  <td>${fmtDate(firstBuyDt)}</td>
+                  <td>${holdDays !== null ? `${holdDays}日` : '-'}</td>
                   <td>${qty < 1 ? qty.toFixed(4) : qty.toFixed(2)}</td>
                   <td>${fmtYen(avg)}</td>
                   <td>${fmtYen(cur)}</td>
                   <td>${fmtYen(val)}</td>
                   <td class="${clsPL(pl)}">${fmtYen(pl, true)} <span class="muted">(${ratePct}%)</span></td>
+                </tr>`;
+            }).join('');
+
+        // 下部：過去の取引内容（蓄積・消えない）
+        const histRowsHtml = r.myHistory.length === 0
+          ? `<tr><td colspan="9" class="muted">この口座の売買履歴はまだありません</td></tr>`
+          : r.myHistory.map(m => {
+              const h = m.raw;
+              const side = h[4];
+              const badge = side === 'BUY' ? '<span class="badge buy">BUY</span>' : '<span class="badge sell">SELL</span>';
+              const qty = Number(h[5]) || 0;
+              const price = Number(h[6]) || 0;
+              const prePL = Number(h[10]) || 0;
+              const tax = Number(h[12]) || 0;
+              const aftPL = Number(h[13]) || 0;
+              const buyDateText = (side === 'SELL' && m.matchedBuyDate) ? `<div class="muted">購入: ${fmtDate(m.matchedBuyDate)}</div>` : '';
+              const holdText = (side === 'SELL' && m.holdDays !== null) ? `${m.holdDays}日` : '-';
+              const plText = side === 'SELL'
+                ? `<span class="${clsPL(aftPL)}">${fmtYen(aftPL, true)}</span><div class="muted">税引前${fmtYen(prePL, true)} / 税${fmtYen(tax)}</div>`
+                : '-';
+              return `
+                <tr>
+                  <td>${fmtDateTime(h[0])}${buyDateText}</td>
+                  <td>${badge}</td>
+                  <td>${h[3]} (${h[2]})</td>
+                  <td>${qty < 1 ? qty.toFixed(4) : qty.toFixed(2)}</td>
+                  <td>${fmtYen(price)}</td>
+                  <td>${fmtYen(h[8], true)}</td>
+                  <td>${holdText}</td>
+                  <td>${plText}</td>
+                  <td>${h[9] || ''}</td>
                 </tr>`;
             }).join('');
 
@@ -595,14 +697,19 @@
                   <span><strong>初期元本:</strong> ${fmtYen(r.initCap)}</span>
                   <span><strong>現金残高:</strong> ${fmtYen(r.cash)}</span>
                   <span><strong>保有銘柄評価額:</strong> ${fmtYen(r.stockVal)}</span>
-                  <span><strong>保有銘柄数:</strong> ${r.myPos.length}銘柄</span>
+                  <span><strong>現在保有数:</strong> ${r.myPos.length}銘柄</span>
+                  <span><strong>累計取引回数:</strong> ${r.myHistory.length}件</span>
                 </div>
+
+                <div class="detail-section-title">現在の取引中（保有ポジション）</div>
                 <div class="table-wrap">
                   <table class="detail-table">
                     <thead>
                       <tr>
                         <th>カテゴリ</th>
                         <th>銘柄名（コード）</th>
+                        <th>購入日</th>
+                        <th>保有日数</th>
                         <th>保有数量</th>
                         <th>平均取得単価</th>
                         <th>現在価格</th>
@@ -610,7 +717,27 @@
                         <th>評価損益（税率）</th>
                       </tr>
                     </thead>
-                    <tbody>${detailRowsHtml}</tbody>
+                    <tbody>${activeRowsHtml}</tbody>
+                  </table>
+                </div>
+
+                <div class="detail-section-title">過去の取引履歴（蓄積・消えない）</div>
+                <div class="table-wrap">
+                  <table class="detail-table">
+                    <thead>
+                      <tr>
+                        <th>約定日時</th>
+                        <th>売買</th>
+                        <th>銘柄名（コード）</th>
+                        <th>数量</th>
+                        <th>約定価格</th>
+                        <th>受渡金額</th>
+                        <th>保有日数</th>
+                        <th>確定損益（税引後）</th>
+                        <th>AIの判断理由</th>
+                      </tr>
+                    </thead>
+                    <tbody>${histRowsHtml}</tbody>
                   </table>
                 </div>
               </div>
